@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -99,9 +99,11 @@
         <h2>Add Student</h2>
 
         <form id="student-form" novalidate>
+            <label for="name-input">Student Name</label>
             <input id="name-input" type="text"
                    placeholder="Student name">
 
+            <label for="roll-input">Roll Number</label>
             <input id="roll-input" type="number"
                    placeholder="Roll number">
 
@@ -186,6 +188,7 @@
             input.type = "number";
             input.id = `score-input-${id}`;
             input.placeholder = "0-100";
+            input.setAttribute("aria-label", `Score for student ${id}`);
             input.style.width = "80px";
 
             const button = document.createElement("button");
