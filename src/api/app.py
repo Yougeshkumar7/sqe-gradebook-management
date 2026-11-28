@@ -1,9 +1,13 @@
-﻿from flask import Flask, request, jsonify
+from time import sleep
+from pathlib import Path
+from flask import Flask, request, jsonify, render_template
 from src.gradebook import Student, GradeBook
 
 
 def create_app():
-    app = Flask(__name__)
+    app = Flask(__name__, template_folder=str(
+        Path(__file__).resolve().parents[1] / "webapp" / "templates"
+    ))
     gradebook = GradeBook()
 
     def student_data(student):
@@ -63,6 +67,10 @@ def create_app():
         if type(score) not in (int, float) or not 0 <= score <= 100:
             return jsonify(error="Score must be between 0 and 100"), 400
 
+        delay = app.config.get("SCORE_DELAY", 0)
+        if delay:
+            sleep(delay)
+
         student.add_score(score)
 
         return jsonify(
@@ -88,6 +96,10 @@ def create_app():
             student_data(student)
             for student in gradebook.students
         ]), 200
+
+    @app.get("/")
+    def index():
+        return render_template("index.html")
 
     return app
 

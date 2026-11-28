@@ -24,6 +24,8 @@ jobs:
           python -m pip install --only-binary=:all: --require-hashes -r requirements.lock
 
       - name: Run main tests
+        env:
+          GRADEBOOK_HEADLESS: "1"
         run: |
           python -m pytest -q tests
 

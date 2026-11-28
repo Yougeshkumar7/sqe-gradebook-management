@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>GradeBook Management</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            margin: 0;
+            color: #1e293b;
+        }
+
+        header {
+            background: #1e3a5f;
+            color: white;
+            padding: 22px 35px;
+        }
+
+        header h1 {
+            margin: 0;
+        }
+
+        main {
+            max-width: 1000px;
+            margin: 30px auto;
+            padding: 15px;
+        }
+
+        section {
+            background: white;
+            padding: 24px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px #00000010;
+        }
+
+        input {
+            padding: 11px;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            margin: 5px;
+        }
+
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 11px 18px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: left;
+        }
+
+        th {
+            background: #eaf0f7;
+        }
+
+        #message {
+            min-height: 22px;
+            font-weight: bold;
+        }
+
+        .success {
+            color: #15803d;
+        }
+
+        .error {
+            color: #dc2626;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>GradeBook Management System</h1>
+    <p>Lab 13 - Selenium-Based UI Testing</p>
+</header>
+
+<main>
+    <section>
+        <h2>Add Student</h2>
+
+        <form id="student-form" novalidate>
+            <label for="name-input">Student Name</label>
+            <input id="name-input" type="text"
+                   placeholder="Student name">
+
+            <label for="roll-input">Roll Number</label>
+            <input id="roll-input" type="number"
+                   placeholder="Roll number">
+
+            <button id="add-btn" type="submit">
+                Add Student
+            </button>
+        </form>
+
+        <p id="message" role="status"></p>
+    </section>
+
+    <section>
+        <h2>Student Records</h2>
+
+        <table id="student-table">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Roll Number</th>
+                    <th>Average</th>
+                    <th>Add Score</th>
+                </tr>
+            </thead>
+            <tbody id="student-list"></tbody>
+        </table>
+    </section>
+</main>
+
+<script>
+    const scoreCounts = new Map();
+
+    function showMessage(text, error = false) {
+        const message = document.getElementById("message");
+        message.textContent = text;
+        message.className = error ? "error" : "success";
+    }
+
+    async function api(url, options = {}) {
+        const response = await fetch(url, options);
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Request failed");
+        }
+
+        return data;
+    }
+
+    function postJSON(data) {
+        return {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(data)
+        };
+    }
+
+    async function loadStudents() {
+        const students = await api("/students");
+        const list = document.getElementById("student-list");
+
+        list.replaceChildren();
+
+        students.forEach(student => {
+            const id = student.roll_no;
+            const row = document.createElement("tr");
+
+            row.id = `row-${id}`;
+
+            const nameCell = row.insertCell();
+            nameCell.textContent = student.name;
+
+            const rollCell = row.insertCell();
+            rollCell.textContent = id;
+
+            const averageCell = row.insertCell();
+            averageCell.id = `average-${id}`;
+            averageCell.textContent = student.average.toFixed(2);
+
+            const actionCell = row.insertCell();
+
+            const input = document.createElement("input");
+            input.type = "number";
+            input.id = `score-input-${id}`;
+            input.placeholder = "0-100";
+            input.setAttribute("aria-label", `Score for student ${id}`);
+            input.style.width = "80px";
+
+            const button = document.createElement("button");
+            button.id = `score-btn-${id}`;
+            button.textContent = "Add Score";
+
+            button.onclick = () => addScore(id, input, button);
+
+            actionCell.append(input, button);
+            list.appendChild(row);
+        });
+    }
+
+    document.getElementById("student-form")
+        .addEventListener("submit", async event => {
+            event.preventDefault();
+
+            const name = document.getElementById("name-input")
+                                 .value.trim();
+
+            const roll = Number(
+                document.getElementById("roll-input").value
+            );
+
+            if (!name) {
+                showMessage("Student name is required", true);
+                return;
+            }
+
+            if (!Number.isInteger(roll) || roll <= 0) {
+                showMessage("Enter a valid roll number", true);
+                return;
+            }
+
+            const button = document.getElementById("add-btn");
+            button.disabled = true;
+
+            try {
+                await api("/students", postJSON({
+                    name: name,
+                    roll_no: roll
+                }));
+
+                scoreCounts.set(roll, 0);
+
+                await loadStudents();
+
+                document.getElementById("student-form").reset();
+                showMessage("Student added successfully");
+            }
+            catch (error) {
+                showMessage(error.message, true);
+            }
+            finally {
+                button.disabled = false;
+            }
+        });
+
+    async function addScore(id, input, button) {
+        const score = Number(input.value);
+
+        if (input.value === "" || score < 0 || score > 100) {
+            showMessage("Score must be between 0 and 100", true);
+            return;
+        }
+
+        if (scoreCounts.get(id) >= 6) {
+            showMessage("Maximum 6 scores allowed", true);
+            return;
+        }
+
+        button.disabled = true;
+
+        try {
+            const result = await api(
+                `/students/${id}/scores`,
+                postJSON({score: score})
+            );
+
+            scoreCounts.set(id, result.scores.length);
+
+            await loadStudents();
+            showMessage("Score added successfully");
+        }
+        catch (error) {
+            showMessage(error.message, true);
+        }
+        finally {
+            button.disabled = false;
+        }
+    }
+
+    loadStudents().catch(error => {
+        showMessage(error.message, true);
+    });
+</script>
+
+</body>
+</html>
